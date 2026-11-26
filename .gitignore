@@ -1,0 +1,15 @@
+*.o
+*.bin
+__pycache__/
+*.pyc
+.DS_Store
+n72-mkimg
+picker/gen_assets
+picker/picker_preview
+picker/preview_*.ppm
+picker/preview_*.png
+prefs/gen_icon
+prefs/N72Boot
+prefs/N72Boot.png
+prefs/N72Boot.bundle/
+kern_sploit/kern_sploit.bin
