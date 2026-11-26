@@ -42,9 +42,10 @@ execs `/sbin/punchd.real` (the real `launchd`) directly.
 
 ## What decides iOS vs Linux
 
-- **Default behavior:** `make all` builds `kern_sploit.bin` with the Linux
-  handoff and interactive picker enabled unconditionally (only `-DDEBUG=1` via
-  `MARKFLAGS` is optional for kernel-log breadcrumbs).
+- **Default behavior:** `make all` builds `kern_sploit.bin` (with the Linux
+  handoff and interactive picker enabled unconditionally; `-DDEBUG=1` via
+  `MARKFLAGS` is optional for kernel-log breadcrumbs), `picker.bin`, `prefs`,
+  and `n72-mkimg`.
 - **Run time:** `check_linux_images()` verifies plausible headers for *both*
   `u-boot.bin` and `fitImage` in `/kloader` (primary) or `/usr/lib/n72boot`
   (fallback). If either image is missing or invalid in both roots, the picker
@@ -66,7 +67,7 @@ The legacy `/kloader/GO` marker is **not read**.
 | `kern_sploit/kern_sploit.c` | PID-1 orchestrator: sysctl relax, image validation, picker `fork`/`exec`, mount trigger, reboot |
 | `kern_sploit/payload.S` | Kernel payload: verified word patches, sandbox hook, `bootreq` handling, reboot trampoline |
 | `kern_sploit/start.s` | Fixed-layout crt0 + HFS-overflow entry wrapper (`_payload` at VM `0x10002`) |
-| `kern_sploit/blob.bin` | Sandbox-hook template (`.incbin`'d by `payload.S`) |
+| `kern_sploit/sb_hook.S` | Clean-room sandbox hook (`#include`d by `payload.S`, `_sb_hook`..`_sb_hook_end`) |
 | `kern_sploit/libSystem.tbd` | Minimal armv6/iOS 4.2.1 linker stub for `kern_sploit.bin` |
 | `picker/picker.c` | Interactive OS menu: `CoreSurface` blit, `IOHIDEventSystem` input, `/kloader/boot.cfg`, `-DHOST_PREVIEW`, `--dry-run` |
 | `picker/start.s` | Minimal armv6 crt0 for freestanding userland binaries |
@@ -79,11 +80,12 @@ The legacy `/kloader/GO` marker is **not read**.
 | `prefs/Info.plist`, `prefs/N72Boot.plist`, `prefs/entry.plist` | Bundle metadata, `PSListController` specifiers, and PreferenceLoader entry (**OS Picker**) |
 | `prefs/gen_icon.c` | macOS CoreGraphics host tool generating the 29×29 `N72Boot.png` Settings icon |
 | `prefs/libSystem.tbd`, `prefs/libobjc.tbd` | Linker stubs for `prefs/N72Boot` |
-| `Makefile` | Builds `kern_sploit.bin`, `picker.bin`, `prefs/N72Boot.bundle`, `btnprobe`, assets, and host previews |
-| `verify_bin.py` | Post-build contract verifier (fixed addresses, wrapper bytes, patch table, trampoline literals, release log hygiene, picker import checks) |
-| `static_check.py` | Independent 31-check validator against stock 8C148 `kernelcache.dec` and reference binary |
+| `mkimg/n72-mkimg.c`, `mkimg/start.s`, `mkimg/libSystem.tbd` | Freestanding iOS preallocator building root `n72-mkimg` for `/private/var/linux.img` |
+| `Makefile` | Builds `kern_sploit.bin`, `picker.bin`, `prefs/N72Boot.bundle`, `n72-mkimg`, `btnprobe`, `assets`, `icon`, and host previews |
+| `verify_bin.py` | Post-build contract verifier (fixed addresses, wrapper bytes, patch table, clean-room `_sb_hook`, trampoline literals, release log hygiene, picker import checks) |
+| `static_check.py` | Independent 34-check validator against stock 8C148 `kernelcache.dec`, `kern_sploit.bin`, and `picker.bin` |
 | `pad_eof.py` | Ensures Mach-O segment file ranges stay within EOF |
-| `payload_diff.py` | Review tool: normalized disassembly of `_real_payload` plus trampoline/blob SHA-1 hashes |
+| `payload_diff.py` | Review tool: normalized disassembly of `_real_payload` plus trampoline/hook SHA-1 hashes |
 
 ## Verified artifacts
 
@@ -91,9 +93,10 @@ All binaries below are built from this tree and verified on `N72AP` (iOS 4.2.1 `
 
 | Artifact | Deploy path | Size | MD5 | Status |
 | --- | --- | --- | --- | --- |
-| `kern_sploit.bin` | `/usr/lib/kern_sploit` | `53248` (`0xd000`) | Device-verified (`7d4967195947f83c4f06851c3cc0344d` baseline) |
+| `kern_sploit.bin` | `/usr/lib/kern_sploit` | `53328` (`0xd050`) | `91b33a7b421de494e18ef2fa64d0f294` | Built & contract-verified |
 | `picker.bin` | `/sbin/n72-picker` | `86208` (`0x150c0`) | `5084121707f31afde88b877347826a74` | Device-verified |
 | `prefs/N72Boot.bundle/N72Boot` | `/Library/PreferenceBundles/N72Boot.bundle/N72Boot` | `35104` (`0x8920`) | `a9b049a57a04190ac9a4f9fcd13586c6` | Device-verified |
+| `n72-mkimg` | *(host / transient iOS helper)* | `51184` (`0xc7f0`) | `da1f2f83d2f31d52857c1cf7197a5246` | Built & verified |
 
 Historical baseline (pre-cleanup, no picker): `kern_sploit` `53264` B (`0xd010`),
 MD5 `741734f63334331ed5b6f6fbe2d74928` (device-verified Linux handoff).

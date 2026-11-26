@@ -6,14 +6,15 @@
   `clang -target armv6-apple-ios4.2`, `arm-apple-darwin11-ld`, `ldid`).
 - **Python 3** on the host — for `verify_bin.py`, which runs *after* the
   container step (`pad_eof.py` runs inside the container, in the link recipe).
-- **macOS host `cc`** with CoreText/CoreGraphics/ImageIO (and `sips`) — used
-  for `make prefs` (`prefs/gen_icon` generates the 29×29 PNG icon),
-  `make assets` (regenerating `picker/assets.h`), and `make preview`.
+- **macOS host `cc`** with CoreText/CoreGraphics/ImageIO (and `sips`) — only used
+  for optional asset regeneration (`make icon` via `prefs/gen_icon`, `make assets`
+  via `picker/gen_assets`, and `make preview`). Committed `picker/assets.h` and
+  `prefs/N72Boot.png` let Linux CI run `make all` without macOS frameworks.
 
 No host cross-toolchain is needed — all armv6 binaries compile inside the
 container.
 
-## Shipping build (`kern_sploit.bin` + `picker.bin` + `prefs`)
+## Shipping build (`kern_sploit.bin` + `picker.bin` + `prefs` + `mkimg`)
 
 ```sh
 make clean
@@ -23,19 +24,21 @@ make all
 This builds and signs:
 - `kern_sploit.bin` (Linux handoff + interactive picker enabled by default, verified by `verify_bin.py kern_sploit.bin`)
 - `picker.bin` (verified by `verify_bin.py picker.bin`)
-- `prefs/N72Boot.bundle/` (Settings PreferenceBundle + `prefs/N72Boot.png`)
+- `prefs/N72Boot.bundle/` (Settings PreferenceBundle + committed `prefs/N72Boot.png`)
+- `n72-mkimg` (freestanding iOS `/private/var/linux.img` preallocator)
 
-Compare the build outputs against the recorded device-verified hashes:
+Compare the build outputs against the recorded hashes:
 
 ```sh
-md5 -q kern_sploit.bin picker.bin prefs/N72Boot.bundle/N72Boot
+md5 -q kern_sploit.bin picker.bin prefs/N72Boot.bundle/N72Boot n72-mkimg
 ```
 
 | Artifact / Variant | MD5 | Status |
 | --- | --- | --- |
-| `kern_sploit.bin` (shipping default) | `7d4967195947f83c4f06851c3cc0344d` (baseline) | Device-verified |
+| `kern_sploit.bin` (shipping default) | `91b33a7b421de494e18ef2fa64d0f294` | Built & contract-verified |
 | `picker.bin` | `5084121707f31afde88b877347826a74` | Device-verified |
 | `prefs/N72Boot.bundle/N72Boot` | `a9b049a57a04190ac9a4f9fcd13586c6` | Device-verified |
+| `n72-mkimg` | `da1f2f83d2f31d52857c1cf7197a5246` | Built & verified |
 
 > **Gotcha:** `MARKFLAGS` is not a make dependency, so an incremental rebuild
 > after toggling `-DDEBUG=1` can silently report "Nothing to be done". Always run
@@ -86,34 +89,34 @@ Settings icon on macOS using CoreGraphics and ImageIO.
 
 **`verify_bin.py`** runs automatically after linking `kern_sploit.bin` and
 `picker.bin`. For `kern_sploit.bin`, it asserts the fixed-address contract,
-wrapper bytes, five patch-table triples, embedded `blob.bin`, trampoline
-literals, and release kernel-log hygiene (no `windows forced` breadcrumb, and
-unless `-DDEBUG=1` / `-DDEBUG` is passed, no `IOLog` address in `__TEXT` and no
-payload breadcrumb string; see [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) §6).
-For `picker.bin`, it asserts `entry == start`, disjoint segment file ranges
-within EOF, and the absence of `_task_for_pid`/`_vm_write`. It prints `OK`/`FAIL`
-per file:
+wrapper bytes, five patch-table triples, clean-room `_sb_hook` contract,
+trampoline literals, and release kernel-log hygiene (no `windows forced`
+breadcrumb, and unless `-DDEBUG=1` / `-DDEBUG` is passed, no `IOLog` address
+in `__TEXT` and no payload breadcrumb string; see
+[`docs/ARCHITECTURE.md`](ARCHITECTURE.md) §6). For `picker.bin`, it asserts
+`entry == start`, disjoint segment file ranges within EOF, and the absence of
+`_task_for_pid`/`_vm_write`. It prints `OK`/`FAIL` per file:
 
 ```sh
-python3 verify_bin.py kern_sploit.bin picker.bin -DN72_LINUX=1 -DN72_PICKER=1
+python3 verify_bin.py kern_sploit.bin picker.bin
 ```
 
-**`static_check.py`** performs 31 independent checks against the stock 8C148
-kernelcache and reference binary (not wired into `make`). It reads from the
-current directory (the first two paths are overridable via argv):
+**`static_check.py`** performs 34 independent checks against the stock 8C148
+`kernelcache.dec`, `kern_sploit.bin`, and `picker.bin` (not wired into
+`make`). It reads from the current directory (`kernelcache.dec` is
+overridable via argv):
 
 - `kernelcache.dec` — stock 8C148 kernel (sha256 `93ccc8e1…`)
-- `ios-kern_sploit` — reference binary (sha256 `85960f90…`)
 - `kern_sploit.bin` — built loader
 - `picker.bin` — built picker (additionally checks `len < 0x20000`)
 
 ```sh
-python3 static_check.py [kernelcache.dec] [ios-kern_sploit]
+python3 static_check.py [kernelcache.dec]
 ```
 
-`static_check.py` re-verifies the five patch words and the `PE_halt_restart`
-slot against the stock 8C148 kernel image and checks `blob.bin` lineage, but
-deliberately does not re-derive the trampoline's PC-relative literal reach
+`static_check.py` re-verifies the five patch words, `sb_eval` prologue, clean-room
+`_sb_hook`, and the `PE_halt_restart` slot against the stock 8C148 kernel image,
+but deliberately does not re-derive the trampoline's PC-relative literal reach
 (that is verified manually with a disassembler during review).
 
 ## Toolchain notes

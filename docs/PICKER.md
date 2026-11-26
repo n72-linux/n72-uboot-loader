@@ -7,7 +7,7 @@ Design and ABI reference for the boot-time interactive OS picker (`/sbin/n72-pic
 ## 1. Design Constraints & Safety Invariants
 
 1. **Process isolation:** `kern_sploit.bin` (deployed to `/usr/lib/kern_sploit`, PID 1) and `picker.bin` (deployed to `/sbin/n72-picker`, spawned via `fork()` + `execve()`) are separate binaries. UI, framebuffer, and `IOKit` code never run in PID 1.
-2. **Fixed-address isolation:** `kern_sploit/start.s`, `kern_sploit/payload.S`, and `kern_sploit/blob.bin` are independent of the picker; the fixed-address HFS-overflow contract (`_payload` at VM `0x10002`, `_real_payload` at `0x10038`) is unchanged.
+2. **Fixed-address isolation:** `kern_sploit/start.s`, `kern_sploit/payload.S`, and `kern_sploit/sb_hook.S` are independent of the picker; the fixed-address HFS-overflow contract (`_payload` at VM `0x10002`, `_real_payload` at `0x10038`) is unchanged.
 3. **Freestanding C (no iOS SDK headers):** `kern_sploit.c`, `picker.c`, `btnprobe.c`, and `prefs/N72Boot.c` compile inside the `ios-armv6-tc` Docker container (`clang -target armv6-apple-ios4.2 -O1 -fno-stack-protector`) with explicit prototypes and minimal `.tbd` linker stubs.
 4. **Strictly read-only at boot:** Neither `picker.bin` nor `kern_sploit.bin` writes to `/` or `/kloader/`. (`/private/var` is not mounted at PID-1 time.)
 5. **Fail-closed to stock iOS 4.2.1:** PID 1 never exits or crashes; any picker exec error, framebuffer/HID failure, signal, or 65 s watchdog timeout falls back cleanly to `/sbin/punchd.real` (the real `launchd`).

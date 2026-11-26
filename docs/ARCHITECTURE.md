@@ -98,9 +98,9 @@ and I-cache-invalidated.
 | `0x8024CAC4` | `00000000` | → | `00000001` | `cs_enforcement_disable` |
 | `0x80267038` | `00000001` | → | `00000000` | `security.mac.proc_enforce` |
 
-The sandbox hook is installed from `blob.bin` (the template `.incbin`'d by the
-payload): `_kalloc(0x1000)`, copy the template, relocate the `0xBEEFFACE`
-sentinel to `0x803D1BA0`, then rewrite a 12-byte detour (`ldr pc`/`bx` +
+The sandbox hook is installed from clean-room `kern_sploit/sb_hook.S` (`#include "sb_hook.S"`,
+symbols `_sb_hook`..`_sb_hook_end`): `_kalloc(0x1000)`, copy the hook, relocate the
+`0xBEEFFACE` sentinel to `0x803D1BA0`, then rewrite a 12-byte detour (`ldr pc`/`bx` +
 pointer) at `0x803D1B94`.
 
 **Logging.** The payload's kernel-log breadcrumbs (`IOLog`: the trace line,
@@ -230,7 +230,7 @@ satisfy this (`ld64-957.1`, measured):
 `e1 a0` at `0x10000`; `_payload` at `0x10002`; the wrapper bytes at
 `0x10002..0x10016`; `_real_payload` at `0x10038` (with its `push {r4-r8,lr}`
 prologue); every segment file range within EOF and pairwise disjoint; the
-embedded blob identical to `blob.bin`; all five patch-table triples present;
+clean-room `_sb_hook` symbol/size/sentinel; all five patch-table triples present;
 `_bootreq` present; the trampoline word0 == `cpsid ifa`, its size in `(0,0x300)`,
 and the U-Boot-entry / `0xEF3FC7FA`-mask / `PE_halt_restart` / alias-VA /
 alias-descriptor literals present; no `windows forced` breadcrumb; and —

@@ -65,8 +65,8 @@ ssh "${SSH_OPTS[@]}" -p 2222 root@127.0.0.1 'cat /sbin/n72-picker' > /tmp/pk-bac
 md5 -q /tmp/ks-back.bin kern_sploit.bin /tmp/pk-back.bin picker.bin
 ```
 
-Expected device-verified MD5s (baseline):
-- `kern_sploit.bin`: `7d4967195947f83c4f06851c3cc0344d`
+Expected hashes (current build):
+- `kern_sploit.bin`: `91b33a7b421de494e18ef2fa64d0f294`
 - `picker.bin`: `5084121707f31afde88b877347826a74`
 - `prefs/N72Boot.bundle/N72Boot`: `a9b049a57a04190ac9a4f9fcd13586c6`
 
@@ -178,7 +178,7 @@ ls -l /tmp/pk-back.bin                 # must be < 131072 bytes (0x20000 cap)
 
 ```sh
 SSHPASS=alpine bin/macos/sshpass -e ssh "${SSH_OPTS[@]}" -p 6414 \
-  root@127.0.0.1 'mount -u /mnt1; reboot_bak'   # `reboot` is renamed in the ramdisk
+  root@127.0.0.1 'umount /mnt1; reboot_bak'   # `reboot` is renamed in the ramdisk
 ```
 
 ---
@@ -219,7 +219,7 @@ To bypass the picker and boot stock iOS 4.2.1 unconditionally, rename or remove
 SSHPASS=alpine bin/macos/sshpass -e ssh "${SSH_OPTS[@]}" -p 6414 root@127.0.0.1 '
   mount_hfs /dev/disk0s1 /mnt1 &&
   mv /mnt1/sbin/n72-picker /mnt1/sbin/n72-picker.off &&
-  mount -u /mnt1; reboot_bak'
+  umount /mnt1; reboot_bak'
 ```
 
 PID 1 treats a missing picker as "boot iOS": `execve` fails in the child,
