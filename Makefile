@@ -17,7 +17,7 @@ DOCKER = docker run --rm -v "$(CURDIR)":/t ios-armv6-tc
 #   make all
 MARKFLAGS ?=
 
-.PHONY: all kern_sploit picker btnprobe prefs mkimg assets preview clean
+.PHONY: all kern_sploit picker btnprobe prefs icon mkimg assets preview clean
 
 all: kern_sploit.bin picker.bin prefs mkimg
 kern_sploit: kern_sploit.bin
@@ -55,15 +55,13 @@ kern_sploit.bin: kern_sploit/start.o kern_sploit/payload.o kern_sploit/kern_splo
 # ============ picker ============
 # assets.h is generated on the macOS host with CoreText/CoreGraphics (no
 # Pillow/PIL) and committed; `make assets` regenerates it.
-assets: picker/assets.h
+assets: picker/gen_assets
+	./picker/gen_assets > picker/assets.h
 
 picker/gen_assets: picker/gen_assets.c
 	cc -O2 -Wall -Wextra picker/gen_assets.c \
 		-framework CoreText -framework CoreGraphics -framework CoreFoundation \
 		-o picker/gen_assets
-
-picker/assets.h: picker/gen_assets
-	./picker/gen_assets > picker/assets.h
 
 preview: picker/picker.c picker/assets.h
 	cc -O2 -Wall -Wextra -DHOST_PREVIEW picker/picker.c -o picker/picker_preview
@@ -93,13 +91,15 @@ btnprobe: picker/start.o picker/btnprobe.o picker/libSystem.tbd
 		&& ldid -S picker/btnprobe.bin'
 
 # ============ prefs (iOS Settings PreferenceBundle) ============
+# prefs/N72Boot.png is generated on macOS with CoreGraphics/ImageIO and
+# committed; `make icon` regenerates it.
+icon: prefs/gen_icon
+	./prefs/gen_icon prefs/N72Boot.png 29
+
 prefs/gen_icon: prefs/gen_icon.c
 	cc -O2 -Wall -Wextra prefs/gen_icon.c \
 		-framework CoreGraphics -framework ImageIO -framework CoreFoundation \
 		-o prefs/gen_icon
-
-prefs/N72Boot.png: prefs/gen_icon
-	./prefs/gen_icon prefs/N72Boot.png 29
 
 prefs/N72Boot.o: prefs/N72Boot.c
 	$(DOCKER) sh -c 'cd /t && clang -target armv6-apple-ios4.2 -O1 -fPIC -fno-stack-protector -c prefs/N72Boot.c -o prefs/N72Boot.o'
@@ -138,4 +138,4 @@ clean:
 	rm -f picker/gen_assets picker/picker_preview
 	rm -f picker/preview_*.ppm picker/preview_*.png
 	rm -f mkimg/*.o n72-mkimg
-	rm -rf prefs/*.o prefs/N72Boot prefs/gen_icon prefs/N72Boot.png prefs/N72Boot.bundle
+	rm -rf prefs/*.o prefs/N72Boot prefs/gen_icon prefs/N72Boot.bundle

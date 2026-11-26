@@ -19,12 +19,12 @@ jobs:
         run: |
           docker build -t ios-armv6-tc -f n72-alpine/docker/Dockerfile.ios-armv6 n72-alpine/docker
           make all
-          python3 verify_bin.py
+          python3 verify_bin.py kern_sploit.bin && python3 verify_bin.py picker.bin
       - uses: actions/upload-artifact@v4
         with:
           name: n72-uboot-loader
           path: |
-            kern_sploit/kern_sploit.bin
-            picker/picker.bin
-            mkimg/n72-mkimg
+            kern_sploit.bin
+            picker.bin
+            n72-mkimg
             prefs/N72Boot.bundle/
