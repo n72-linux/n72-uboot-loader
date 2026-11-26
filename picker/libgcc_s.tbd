@@ -1,0 +1,11 @@
+--- !tapi-tbd-v2
+archs:           [ armv6 ]
+platform:        ios
+install-name:    /usr/lib/libgcc_s.1.dylib
+current-version: 1.0
+compatibility-version: 1.0
+exports:
+  - archs:       [ armv6 ]
+    symbols:     [ ___udivsi3, ___udivdi3, ___divsi3, ___divdi3,
+                   ___modsi3, ___umodsi3, ___umoddi3 ]
+...
