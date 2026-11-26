@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>OS Picker</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Boot Picker</string>
+			<key>footerText</key>
+			<string>Hold Volume Down while powering on to force iOS 4.2.1. Saved directly to /kloader/boot.cfg.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>label</key>
+			<string>Default OS</string>
+			<key>key</key>
+			<string>default</string>
+			<key>default</key>
+			<string>ios</string>
+			<key>get</key>
+			<string>getBootValue:</string>
+			<key>set</key>
+			<string>setBootValue:specifier:</string>
+			<key>validTitles</key>
+			<array>
+				<string>iOS 4.2.1</string>
+				<string>Alpine Linux</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>ios</string>
+				<string>linux</string>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>label</key>
+			<string>Timeout</string>
+			<key>key</key>
+			<string>timeout</string>
+			<key>default</key>
+			<integer>5</integer>
+			<key>get</key>
+			<string>getBootValue:</string>
+			<key>set</key>
+			<string>setBootValue:specifier:</string>
+			<key>validTitles</key>
+			<array>
+				<string>Instant (0 s)</string>
+				<string>3 seconds</string>
+				<string>5 seconds</string>
+				<string>10 seconds</string>
+				<string>15 seconds</string>
+				<string>30 seconds</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>3</integer>
+				<integer>5</integer>
+				<integer>10</integer>
+				<integer>15</integer>
+				<integer>30</integer>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
