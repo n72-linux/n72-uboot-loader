@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * n72-mkimg - on iOS 4.2.1 (armv6): create the file that Linux uses as its
  * disk.
