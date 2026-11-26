@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-loader:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: n72-linux/n72-alpine
+          path: n72-alpine
+      - name: Build iOS armv6 toolchain container & binaries
+        run: |
+          docker build -t ios-armv6-tc -f n72-alpine/docker/Dockerfile.ios-armv6 n72-alpine/docker
+          make all
+          python3 verify_bin.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: n72-uboot-loader
+          path: |
+            kern_sploit/kern_sploit.bin
+            picker/picker.bin
+            mkimg/n72-mkimg
+            prefs/N72Boot.bundle/
