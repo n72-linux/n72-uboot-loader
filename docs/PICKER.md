@@ -10,7 +10,7 @@ Design and ABI reference for the boot-time interactive OS picker (`/sbin/n72-pic
 2. **Fixed-address isolation:** `kern_sploit/start.s`, `kern_sploit/payload.S`, and `kern_sploit/sb_hook.S` are independent of the picker; the fixed-address HFS-overflow contract (`_payload` at VM `0x10002`, `_real_payload` at `0x10038`) is unchanged.
 3. **Freestanding C (no iOS SDK headers):** `kern_sploit.c`, `picker.c`, `btnprobe.c`, and `prefs/N72Boot.c` compile inside the `ios-armv6-tc` Docker container (`clang -target armv6-apple-ios4.2 -O1 -fno-stack-protector`) with explicit prototypes and minimal `.tbd` linker stubs.
 4. **Strictly read-only at boot:** Neither `picker.bin` nor `kern_sploit.bin` writes to `/` or `/kloader/`. (`/private/var` is not mounted at PID-1 time.)
-5. **Fail-closed to stock iOS 4.2.1:** PID 1 never exits or crashes; any picker exec error, framebuffer/HID failure, signal, or 65 s watchdog timeout falls back cleanly to `/sbin/punchd.real` (the real `launchd`).
+5. **Fail-closed to stock iOS 4.2.1:** PID 1 never exits or crashes; any picker exec error, framebuffer/HID failure, signal, or 65 s watchdog timeout falls back cleanly to `/sbin/punchd` (the real `launchd`).
 6. **Pure userland picker:** `picker.bin` must stay under `0x20000` bytes (128 KiB, verified by `static_check.py`) and must never import `_task_for_pid` or `_vm_write` (verified by both `verify_bin.py` and `static_check.py`).
 7. **Framebuffer lock hygiene:** Never hold `CoreSurfaceBufferLock` while waiting for input or sleeping. Every frame follows a short `lock → blit → unlock` cycle (< 2 ms).
 
@@ -237,7 +237,7 @@ At boot:
 1. **Fast image pre-check (`check_linux_images()`):** runs *before* `fork()` so the iOS path neither reads the ~6.5 MiB FIT image from NAND nor COW-shares it across `fork()`. Checks the first 4 bytes of `u-boot.bin` (`(word & 0xFF000000) == 0xEA000000`) and the first 8 bytes of `fitImage` (`0xD00DFEED` + `0x100 <= totalsize <= FIT_CAP`) across `/kloader` and `/usr/lib/n72boot`. If either is missing or invalid, the picker is skipped and stock iOS boots directly.
 2. **Isolated child (`run_picker()`):** `fork()` + `execve("/sbin/n72-picker", ...)` (child calls `_exit(0)` on `execve` failure so it never returns into PID-1 code). PID 1 polls `waitpid(pid, &st, WNOHANG)` every 100 ms up to a **65 s hard watchdog** (5 s countdown + 60 s interactive idle cap). Only a clean exit with `WEXITSTATUS(st) == 1` returns `1` (Linux); any error, signal, `waitpid < 0`, or watchdog expiry (`SIGKILL` + reap) returns `0` (iOS).
 3. **Full validation & handoff:** `prepare_linux()` runs only after `run_picker()` returns `1`.
-4. **Direct stock launchd handoff:** on the iOS path, `boot_stock_relaxed()` execs `/sbin/punchd.real` directly so there is no extra splash delay.
+4. **Direct stock launchd handoff:** on the iOS path, `boot_stock_relaxed()` execs `/sbin/punchd` directly so there is no extra splash delay.
 5. **Disarm fix (`disarm_request()`):** re-attaches `/dev/vn0` before issuing the mode-2 disarm `mount` and tears it back down afterwards, since `teardown_crafted_volume()` detached `vn0` prior to `reboot(2)`.
 
 ---

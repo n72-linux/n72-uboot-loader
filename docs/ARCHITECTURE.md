@@ -22,7 +22,7 @@ XNU's init hardcodes `/sbin/launchd` as PID 1. On the jailbroken device that
 binary is the crafted launchd, whose dyld initializers (constructors) `exec`
 `/usr/lib/kern_sploit`. `kern_sploit` therefore runs *as PID 1, before the real
 launchd starts any service*. The real launchd is preserved on disk as
-`/sbin/punchd.real`.
+`/sbin/punchd`.
 
 The crafted launchd is unchanged jailbreak infrastructure — not code in this
 repo — so the exploit chain proper begins at `kern_sploit`.
@@ -33,7 +33,7 @@ infrastructure, not contained in this repo):
 - **`/sbin/launchd`** — the crafted fake launchd (`ios-launchd`): a `0x8c`-byte
   text section plus a 16 KiB `__mod_init_func` array that `exec`s
   `/usr/lib/kern_sploit`.
-- **`/sbin/punchd.real`** — the backed-up stock `launchd`, exec'd directly by
+- **`/sbin/punchd`** — the backed-up stock `launchd`, exec'd directly by
   `kern_sploit` on the iOS path after `/sbin/n72-picker` exits.
 - **`/usr/lib/hfs_mdb`** — the crafted MDB (`ios-hfs_mdb`, md5 `73ed5130…`,
   1536 B) that the `mount("hfs")` volume-name overflow is built around.
@@ -66,7 +66,7 @@ Because that entry address is fixed, the binary must honor a precise layout
 5. fill bootreq; mount("hfs")  →  payload.S runs
 6. on success: teardown the crafted vn0/hfs volume, sync, reboot(2)
    on iOS choice or failure: mode-0 mount (patches only), restore vnode_enforce=1,
-               exec /sbin/punchd.real (real launchd)
+               exec /sbin/punchd (real launchd)
 ```
 
 The `vn0` attach happens **before** image loading, and on the Linux path the

@@ -15,7 +15,7 @@
  *   6. images missing / staging refused / picker chose iOS: mode-0 mount
  *      (patches only), restore vnode_enforce, fork/exec `/sbin/n72-picker`
  *      first when valid images are present (exit 1 = Linux, 0/error = iOS)
- *      and hand off directly to `/sbin/punchd.real` on the iOS path.
+ *      and hand off directly to `/sbin/punchd` on the iOS path.
  *
  * The mount return value is informational only: the kernel path may
  * report an error for the crafted volume even though the in-memory work
@@ -63,7 +63,7 @@ struct vn_ioctl {
 #define VN_DEV   "/dev/vn0"
 
 /* picker/stock handoff */
-#define PUNCHD_REAL "/sbin/punchd.real"
+#define PUNCHD_BIN  "/sbin/punchd"
 #define PICKER_BIN  "/sbin/n72-picker"
 static char *picker_argv[] = { PICKER_BIN, 0 };
 
@@ -130,7 +130,7 @@ struct bootreq bootreq = { REQ_MAGIC, 0, 0, 0, 0, 0,
 #define TR_REBOOT 30u
 #define TR_RET    31u
 
-static char *stock_argv[]   = { PUNCHD_REAL, 0 };
+static char *stock_argv[]      = { PUNCHD_BIN, 0 };
 
 /* ---------- image loading ---------- */
 
@@ -361,7 +361,7 @@ exec_real_launchd(void)
 {
     int i;
     for (i = 0; i < 10; i++) {      /* retry; success never returns */
-        execve(PUNCHD_REAL, stock_argv, 0);
+        execve(PUNCHD_BIN, stock_argv, 0);
         sleep(1);
     }
     printf("n72: FAILED, no init executable\n");

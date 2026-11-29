@@ -38,7 +38,7 @@ power-on → SecureROM → LLB → iBoot → stock iOS 4.2.1 kernelcache (untouc
 
 When iOS is chosen (or when images are missing/refused, or the picker fails or
 times out), PID 1 performs a patch-only mount, restores `vnode_enforce=1`, and
-execs `/sbin/punchd.real` (the real `launchd`) directly.
+execs `/sbin/punchd` (the real `launchd`) directly.
 
 ## What decides iOS vs Linux
 

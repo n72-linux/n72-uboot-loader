@@ -223,7 +223,7 @@ SSHPASS=alpine bin/macos/sshpass -e ssh "${SSH_OPTS[@]}" -p 6414 root@127.0.0.1 
 ```
 
 PID 1 treats a missing picker as "boot iOS": `execve` fails in the child,
-`_exit(0)` makes `run_picker()` return `0`, and PID 1 execs `/sbin/punchd.real`
+`_exit(0)` makes `run_picker()` return `0`, and PID 1 execs `/sbin/punchd`
 directly.
 
 ## Notes
