@@ -233,7 +233,7 @@ static const int title_base[2] = { 167, 273 };
 static const int sub_base[2]   = { 189, 295 };
 static const char *card_title[2] = { "iOS 4.2.1", "Alpine Linux" };
 static const char *card_sub[2]   = { "Stock Darwin (8C148)",
-                                     "Linux 6.14 - ext4 root" };
+                                     "Linux 7.3 - ext4 root" };
 static const uint32_t accent_col[2] = { COL_ACCENT_IOS, COL_ACCENT_LINUX };
 static const uint32_t tile_col[2]   = { COL_TILE_IOS, COL_TILE_LINUX };
 static const uint8_t *const icon_col[2] = { icon_ios, icon_alpine };

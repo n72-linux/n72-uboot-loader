@@ -142,7 +142,7 @@ struct bitmap_font {
 | **Card 0 text** | Title `"iOS 4.2.1"` at `x=96, baseline=167`<br>Subtitle `"Stock Darwin (8C148)"` at `x=96, baseline=189` | Selected: `COL_TEXT_BRIGHT` / `COL_TEXT_SUB`<br>Idle: `COL_TEXT_DIM` / `COL_TEXT_MUTED` |
 | **Card 1 (`Alpine Linux`)** | `x=24, y=232, w=272, h=88, r=16` | Selected: `COL_CARD_SEL`, `2 px` `COL_ACCENT_LINUX` · Idle: `COL_CARD_IDLE`, `1 px` `COL_BORDER_IDLE` |
 | **Card 1 icon tile** | `x=40, y=256, w=40, h=40, r=11` | `COL_TILE_LINUX` (dimmed when idle) + `icon_alpine` |
-| **Card 1 text** | Title `"Alpine Linux"` at `x=96, baseline=273`<br>Subtitle `"Linux 6.14 - ext4 root"` at `x=96, baseline=295` | Selected: `COL_TEXT_BRIGHT` / `COL_TEXT_SUB`<br>Idle: `COL_TEXT_DIM` / `COL_TEXT_MUTED` |
+| **Card 1 text** | Title `"Alpine Linux"` at `x=96, baseline=273`<br>Subtitle `"Linux 7.3 - ext4 root"` at `x=96, baseline=295` | Selected: `COL_TEXT_BRIGHT` / `COL_TEXT_SUB`<br>Idle: `COL_TEXT_DIM` / `COL_TEXT_MUTED` |
 | **Status line** | Centered at `baseline=376` | Active countdown: `"Booting iOS 4.2.1 in Ns"` / `"Booting Alpine Linux in Ns"`<br>Paused: `"Press Home to boot"`<br>Commit: `"Starting iOS 4.2.1..."` / `"Starting Alpine Linux..."` |
 | **Countdown capsule** | `x=60, y=396, w=200, h=4, r=2` | Shown while countdown active. Track `COL_BAR_TRACK`; fill width `= (200 * rem_ms) / total_ms` in active accent |
 | **Footer hint** | `"Vol +/- Move   Home Boot"` centered at `baseline=450` | `font_body`, `COL_TEXT_MUTED` (hidden on commit frame) |
