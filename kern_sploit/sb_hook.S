@@ -1,132 +1,123 @@
 /* SPDX-License-Identifier: MIT */
-/* Clean-room iOS 4.2.1 (8C148) sb_eval MAC sandbox hook for N72AP.
+/* iOS 4.2.1 (8C148) sb_eval MAC sandbox hook for N72AP, structured after the
+ * greenpois0n stock patch (config: ORIG1/ORIG2/JUMPTO/DVP_STRUCT_OFFSET=0x14).
  *
  * Copied to a _kalloc(0x1000) page by payload.S and entered in Thumb mode
- * via a 12-byte ARM detour at 0x803D1B94 (sb_eval + 0). Position-independent
- * (all code/data references are PC-relative); L_sb_eval_cont holds the
- * sentinel 0xBEEFFACE which payload.S replaces with 0x803D1BA0 at arm time.
+ * through an 8-byte ARM detour at sb_eval+0:
+ *     sb_eval+0: ldr pc, [pc, #-4]     ; E51FF004
+ *     sb_eval+4: .word <page + 1>      ; this hook (Thumb)
+ * sb_eval+0 (ORIG1) and sb_eval+4 (ORIG2) are overwritten, so this patch
+ * executes them itself (ARM) and then branches to sb_eval+8 (JUMPTO),
+ * which is left intact and runs the original third instruction.
+ *
+ * Register discipline: only r0-r4 are pushed/clobbered; r5-r11 are never
+ * touched in Thumb code.
  */
 
-	.syntax unified
-	.thumb
-	.p2align 2
-	.globl _sb_hook
-	.globl _sb_hook_end
-	.thumb_func _sb_hook
+    .syntax unified
+    .thumb
+    .p2align 2
+    .globl _sb_hook
+    .globl _sb_hook_end
 _sb_hook:
-	push	{r4, r5, r6, r7, lr}
-	sub	sp, #276		/* 256 path + 4 len + 16 saved r0..r3 */
-	add	r4, sp, #256
-	str	r0, [r4, #4]
-	str	r1, [r4, #8]
-	str	r2, [r4, #12]
-	str	r3, [r4, #16]
+    push    {r0-r4, lr}          /* save args r0-r3, scratch r4, caller lr */
+    sub     sp, #0x44            /* sp+0..0x3F: path buf; sp+0x40: length */
 
-	ldr	r0, [r3, #20]		/* vnode = vnode_ctx->vnode */
-	cmp	r0, #0
-	beq	L_call_orig
+    /* vnode = ctx->dvp (stock: ldr r4,[r3,#CONFIG_DVP_STRUCT_OFFSET=0x14]).
+     * Kernel-VA guard added so a bogus ctx cannot fault here. */
+    movs    r1, #1
+    lsls    r1, r1, #31          /* r1 = 0x80000000 */
+    cmp     r3, r1
+    blo     actually_eval
+    ldr     r4, [r3, #0x14]
+    cmp     r4, r1
+    blo     actually_eval
 
-	movs	r3, #0
-	mov	r1, sp
-	strb	r3, [r1, #0]
-	movs	r3, #255
-	str	r3, [r4, #0]		/* len = 255 */
-	mov	r2, r4
-	ldr	r3, L_vn_getpath
-	blx	r3			/* vn_getpath(vnode, buf, &len) */
-	cmp	r0, #0
-	beq	L_check_paths
-	cmp	r0, #28			/* ENOSPC */
-	bne	L_call_orig
+    /* vn_getpath(vnode, buf, &len) with len = 0x40 (stock) */
+    mov     r1, sp
+    movs    r0, #0x40
+    add     r2, sp, #0x40
+    str     r0, [r2]
+    mov     r0, r4
+    ldr     r3, L_vn_getpath
+    blx     r3
+    cmp     r0, #28              /* ENOSPC: use the truncated path, as stock does */
+    beq     L_path_ok
+    cmp     r0, #0
+    bne     actually_eval
+L_path_ok:
 
-L_check_paths:
-	adr	r1, L_str_mobile
-	movs	r2, #19
-	bl	L_prefix_eq
-	cmp	r0, #0
-	beq	L_allow			/* outside /private/var/mobile -> allow */
+    /* not under /private/var/mobile -> allow */
+    mov     r0, sp
+    adr     r1, L_var_mobile
+    movs    r2, #19
+    ldr     r3, L_memcmp
+    blx     r3
+    cmp     r0, #0
+    bne     L_allow
 
-	adr	r1, L_str_com_apple
-	movs	r2, #49
-	bl	L_prefix_eq
-	cmp	r0, #0
-	bne	L_call_orig		/* com.apple preferences -> original */
+    /* com.apple preferences -> original evaluation */
+    mov     r0, sp
+    adr     r1, L_com_apple
+    movs    r2, #49
+    ldr     r3, L_memcmp
+    blx     r3
+    cmp     r0, #0
+    beq     actually_eval
 
-	adr	r1, L_str_prefs
-	movs	r2, #39
-	bl	L_prefix_eq
-	cmp	r0, #0
-	beq	L_call_orig		/* other /private/var/mobile -> original */
+    /* other /private/var/mobile/Library/Preferences -> allow; anything
+     * else under /private/var/mobile -> original evaluation */
+    mov     r0, sp
+    adr     r1, L_prefs
+    movs    r2, #39
+    ldr     r3, L_memcmp
+    blx     r3
+    cmp     r0, #0
+    bne     actually_eval
 
 L_allow:
-	add	r4, sp, #256
-	ldr	r0, [r4, #4]		/* restore out_result */
-	movs	r3, #0
-	str	r3, [r0, #0]
-	movs	r3, #8
-	strb	r3, [r0, #4]
-	add	sp, #276
-	pop	{r4, r5, r6, r7, pc}
+    /* sb_result = {0, 8} at out_result (r0 as saved at entry) */
+    add     sp, #0x44
+    pop     {r0}                 /* out_result */
+    movs    r1, #0
+    str     r1, [r0, #0]
+    movs    r1, #8
+    strb    r1, [r0, #4]
+    pop     {r1-r4, pc}          /* return to the caller of sb_eval */
 
-L_call_orig:
-	add	r4, sp, #256
-	ldr	r0, [r4, #4]
-	ldr	r1, [r4, #8]
-	ldr	r2, [r4, #12]
-	ldr	r3, [r4, #16]
-	add	sp, #276
+actually_eval:
+    add     sp, #0x44
+    ldr     r0, [sp, #20]        /* saved caller lr (6th pushed word) */
+    mov     lr, r0
+    ldr     r1, L_jumpto         /* sb_eval+8 */
+    mov     r9, r1
+    pop     {r0-r4}              /* restore args and r4 */
+    add     sp, #4               /* drop saved-lr slot */
+    .p2align 2                   /* bx pc needs a 4-aligned address */
+    bx      pc                   /* Thumb -> ARM (target is the next word) */
+    mov     r8, r8
+.arm
+    .p2align 2
+    .word   0xE92D40F0           /* ORIG1: push {r4-r7, lr}  (sb_eval+0) */
+    .word   0xE28D700C           /* ORIG2: add  r7, sp, #12  (sb_eval+4) */
+    bx      r9                   /* JUMPTO: sb_eval+8 */
 
-	ldr	r4, L_sb_eval_cont
-	mov	ip, r4
-	/* Replay overwritten ARM prologue from 0x803D1B94..0x803D1B9C */
-	push	{r4, r5, r6, r7, lr}
-	add	r7, sp, #12
-	mov	r4, r8
-	mov	r5, sl
-	mov	r6, fp
-	push	{r4, r5, r6}
-	adr	r6, L_orig_ret
-	adds	r6, #1			/* Thumb return address */
-	str	r6, [r7, #4]
-	bx	ip
+.thumb
+    .p2align 2
+L_vn_getpath:  .word 0x80087F53  /* _vn_getpath | 1 (Thumb) */
+L_memcmp:      .word 0x800617D7  /* _memcmp | 1 (Thumb) */
+L_jumpto:      .word 0x803D1B9C  /* sb_eval + 8 */
+L_sentinel:    .word 0xBEEFFACE  /* unused marker; verify_bin.py checks for it */
 
-	.p2align 2
-L_orig_ret:
-	pop	{r4, r5, r6, r7, pc}
+    .p2align 2
+L_var_mobile:
+    .asciz  "/private/var/mobile"
+    .p2align 2
+L_prefs:
+    .asciz  "/private/var/mobile/Library/Preferences"
+    .p2align 2
+L_com_apple:
+    .asciz  "/private/var/mobile/Library/Preferences/com.apple"
 
-/* Compare first r2 bytes of sp (path buf) against r1; returns r0 = 1 if eq, 0 else */
-L_prefix_eq:
-	mov	r3, sp
-1:
-	ldrb	r4, [r3]
-	ldrb	r5, [r1]
-	cmp	r4, r5
-	bne	2f
-	adds	r3, #1
-	adds	r1, #1
-	subs	r2, #1
-	bne	1b
-	movs	r0, #1
-	bx	lr
-2:
-	movs	r0, #0
-	bx	lr
-
-	.p2align 2
-L_vn_getpath:
-	.word	0x80087F53
-L_sb_eval_cont:
-	.word	0xBEEFFACE
-
-	.p2align 2
-L_str_mobile:
-	.asciz	"/private/var/mobile"
-	.p2align 2
-L_str_prefs:
-	.asciz	"/private/var/mobile/Library/Preferences"
-	.p2align 2
-L_str_com_apple:
-	.asciz	"/private/var/mobile/Library/Preferences/com.apple"
-
-	.p2align 2
+    .p2align 2
 _sb_hook_end:

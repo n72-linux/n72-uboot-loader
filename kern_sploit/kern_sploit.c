@@ -560,6 +560,7 @@ main(void)
     bootreq.mode = 0;
     bootreq.status = ST_PENDING;
     trigger_mount();
+    teardown_crafted_volume();
     boot_stock_relaxed();
     return 0;
 }

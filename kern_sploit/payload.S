@@ -223,7 +223,7 @@ wt_done:
     /* --- 2. sandbox hook (guarded, published) --- */
     ldr   r0, =0x803D1B94
     ldr   r1, [r0]
-    ldr   r2, =0xE59FC000
+    ldr   r2, =0xE51FF004
     cmp   r1, r2
     beq   sb_done                    /* already installed */
     mov   r0, #0x1000                /* _kalloc(0x1000) */
@@ -240,43 +240,23 @@ wt_done:
     ldr   r2, =(_sb_hook_end - _sb_hook)
     CALL  MEMCPY
 
-    ldr   r4, =0xBEEFFACE            /* memfind4: two-byte steps */
-    mov   r5, #0
-mf_loop:
-    ldr   r1, =0xFFC                 /* BOUND: last valid sentinel slot
-                                         (a naive loop could write at
-                                         +0x1000, past the block);
-                                         0xFFC is not an ARM immediate */
-    cmp   r5, r1
-    bhs   mf_done                    /* not found: relocate sentinel */
-    ldr   r1, [r6, r5]
-    cmp   r1, r4
-    beq   mf_done
-    add   r5, r5, #2
-    b     mf_loop
-mf_done:
-    ldr   r1, =0x803D1BA0            /* relocate sentinel */
-    str   r1, [r6, r5]
-
     mov   r0, r6                     /* flush_dcache(A, 0x1000, 0) */
     mov   r1, #0x1000
     mov   r2, #0
     CALL  FLUSH
 
-    ldr   r0, =0x803D1B94            /* trampoline rewrite */
-    ldr   r1, =0xE59FC000
+    ldr   r0, =0x803D1B94            /* 8-byte detour: ldr pc,[pc,#-4] ; .word A+1 */
+    ldr   r1, =0xE51FF004
     str   r1, [r0]
-    ldr   r1, =0xE12FFF1C
-    str   r1, [r0, #4]
     add   r1, r6, #1
-    str   r1, [r0, #8]
+    str   r1, [r0, #4]
 
-    ldr   r0, =0x803D1B94            /* publish the 12 rewritten bytes */
-    mov   r1, #12
+    ldr   r0, =0x803D1B94            /* publish the 8 rewritten bytes */
+    mov   r1, #8
     mov   r2, #0
     CALL  FLUSH
     ldr   r0, =0x803D1B94
-    mov   r1, #12
+    mov   r1, #8
     mov   r2, #0
     CALL  INVAL
 
